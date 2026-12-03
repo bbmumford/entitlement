@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/bbmumford/entitlement/compare/v0.1.1...v0.2.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove httpgate's Denier and WithDenier, leaving RefusalDenier as the gate's one refusal renderer
+
+### Code Refactoring
+
+* remove httpgate's Denier and WithDenier, leaving RefusalDenier as the gate's one refusal renderer ([2ca2b5f](https://github.com/bbmumford/entitlement/commit/2ca2b5f09759c756e9f7a6ece6f4c91391699070))
+
 ## [0.1.1](https://github.com/bbmumford/entitlement/compare/v0.1.0...v0.1.1) (2026-11-28)
 
 
