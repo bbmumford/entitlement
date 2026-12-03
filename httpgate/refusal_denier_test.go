@@ -13,8 +13,7 @@ import (
 	"github.com/bbmumford/entitlement"
 )
 
-// A RefusalDenier is told why each refusal was made, on every gate shape, and
-// is preferred to a Denier; a Denier alone still renders every refusal.
+// A RefusalDenier is told why each refusal was made, on every gate shape.
 func TestRefusalDenierIsToldTheReason(t *testing.T) {
 	reg := refusalReg()
 	reg.Register(entitlement.Feature{Key: "assistant", Namespace: "app", AllowedPlans: []entitlement.PlanID{"pro"},
@@ -26,12 +25,7 @@ func TestRefusalDenierIsToldTheReason(t *testing.T) {
 		got = append(got, refusal)
 		w.WriteHeader(http.StatusTeapot)
 	})
-	legacyCalls := 0
-	legacy := WithDenier(func(w http.ResponseWriter, _ *http.Request, _ entitlement.Namespace, _ string) {
-		legacyCalls++
-		w.WriteHeader(http.StatusPaymentRequired)
-	})
-	g := NewGate(reg, entitlement.ExtractPlan, legacy, record)
+	g := NewGate(reg, entitlement.ExtractPlan, record)
 	pro := entitlement.WithPlan(context.Background(), "pro")
 	starter := entitlement.WithPlan(context.Background(), "starter")
 
@@ -57,15 +51,7 @@ func TestRefusalDenierIsToldTheReason(t *testing.T) {
 			t.Errorf("refusal %d: got %+v, want %+v", i, got[i], want[i])
 		}
 	}
-	if legacyCalls != 0 {
-		t.Fatalf("the Denier rendered %d refusals while a RefusalDenier was installed", legacyCalls)
-	}
 	if code, _ := answer(t, g.RequireFeature("app", "recording"), pro); code != http.StatusOK {
 		t.Fatalf("an entitled plan was refused: %d", code)
-	}
-
-	only := NewGate(reg, entitlement.ExtractPlan, legacy)
-	if code, _ := answer(t, only.RequireFeature("app", "beta"), pro); code != http.StatusPaymentRequired || legacyCalls != 1 {
-		t.Fatalf("a Denier alone: got %d after %d calls, want it to render", code, legacyCalls)
 	}
 }

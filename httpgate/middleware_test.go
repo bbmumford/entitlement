@@ -68,7 +68,7 @@ func TestRequireFeature_FlaggedFeatureDarkWithoutResolver(t *testing.T) {
 
 func TestRequireFeature_CustomDenier(t *testing.T) {
 	called := false
-	g := NewGate(seededReg(), entitlement.ExtractPlan, WithDenier(func(w http.ResponseWriter, _ *http.Request, _ entitlement.Namespace, _ string) {
+	g := NewGate(seededReg(), entitlement.ExtractPlan, WithRefusalDenier(func(w http.ResponseWriter, _ *http.Request, _ Refusal) {
 		called = true
 		w.WriteHeader(http.StatusPaymentRequired)
 	}))

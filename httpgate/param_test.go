@@ -21,8 +21,8 @@ func TestRequireFeatureParam_AdmitsOnlyAPlanListingTheValue(t *testing.T) {
 		Params: map[string]entitlement.Param{"action": {Values: []string{"refer"},
 			Plans: map[entitlement.PlanID][]string{"pro": {"refer"}}}}})
 	var denied string
-	g := NewGate(r, entitlement.ExtractPlan, WithDenier(func(w http.ResponseWriter, _ *http.Request, _ entitlement.Namespace, key string) {
-		denied = key
+	g := NewGate(r, entitlement.ExtractPlan, WithRefusalDenier(func(w http.ResponseWriter, _ *http.Request, refusal Refusal) {
+		denied = refusal.Key
 		w.WriteHeader(http.StatusForbidden)
 	}))
 	mw := g.RequireFeatureParam("app", "assistant", "action", "refer")

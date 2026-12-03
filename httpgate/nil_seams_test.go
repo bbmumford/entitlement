@@ -39,10 +39,10 @@ func TestNilExtractorRefuses(t *testing.T) {
 	}
 }
 
-// TestNilDenierRendersTheDefault: WithDenier(nil) leaves the default 403 in
-// place rather than a nil renderer the first denial would call.
+// TestNilDenierRendersTheDefault: WithRefusalDenier(nil) leaves the default 403
+// in place rather than a nil renderer the first denial would call.
 func TestNilDenierRendersTheDefault(t *testing.T) {
-	g := NewGate(setReg(), entitlement.ExtractPlan, WithDenier(nil))
+	g := NewGate(setReg(), entitlement.ExtractPlan, WithRefusalDenier(nil))
 	if code := serve(t, g.RequireFeature("app", "recording"), context.Background()); code != http.StatusForbidden {
 		t.Fatalf("a nil denier must fall back to the default 403; got %d", code)
 	}

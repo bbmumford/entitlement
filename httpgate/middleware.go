@@ -36,10 +36,6 @@ type FlagResolver func(ctx context.Context, flagKey string) bool
 // closed rather than opening to every entitled plan.
 type InviteResolver func(ctx context.Context, featureKey string) bool
 
-// Denier renders a refusal knowing only what was refused. A consumer installs one with WithDenier to
-// match its own error envelope; a RefusalDenier, which is also told why, takes precedence.
-type Denier func(w http.ResponseWriter, r *http.Request, ns entitlement.Namespace, key string)
-
 // Refusal is one refusal of a gate: what was refused and why. Key is the feature or set key, or for
 // RequireFeatureParam the key with its value, key(value). UpgradeURL is the refused feature's
 // Display.UpgradeURL, when the refusal is ReasonPlanGated and the feature names one.
@@ -50,7 +46,8 @@ type Refusal struct {
 	UpgradeURL string
 }
 
-// RefusalDenier renders a refusal with its reason (WithRefusalDenier).
+// RefusalDenier renders a refusal with its reason. A consumer installs one with WithRefusalDenier to
+// match its own error envelope.
 type RefusalDenier func(w http.ResponseWriter, r *http.Request, refusal Refusal)
 
 // DefaultRefusalDenier is the gate's renderer when the consumer installs none: each reason has its own
@@ -87,17 +84,16 @@ type Gate struct {
 	extract PlanExtractor
 	flag    FlagResolver
 	invite  InviteResolver
-	denier  Denier
 	refuse  RefusalDenier
 }
 
 // NewGate builds a Gate. reg and extract are required, and a missing one refuses rather than panics:
 // a nil registry reports every feature and set unregistered, so each request is denied; a nil extractor
 // is replaced by one that never resolves a plan, so each request is denied. That is safe and useless,
-// which is what an unwired gate should be. flag/invite/denier are optional: a nil flag resolver darks
-// any FLAGGED feature (fail-closed); a nil invite resolver admits no one to an InviteOnly feature or set
-// (fail-closed), and no resolver gates a record not marked InviteOnly; with neither
-// a Denier nor a RefusalDenier (a nil one passed counts as none), DefaultRefusalDenier renders.
+// which is what an unwired gate should be. flag/invite/refusal renderer are optional: a nil flag resolver
+// darks any FLAGGED feature (fail-closed); a nil invite resolver admits no one to an InviteOnly feature or
+// set (fail-closed), and no resolver gates a record not marked InviteOnly; with no RefusalDenier (a nil
+// one passed counts as none), DefaultRefusalDenier renders.
 func NewGate(reg *entitlement.Registry, extract PlanExtractor, opts ...Option) *Gate {
 	g := &Gate{reg: reg, extract: extract}
 	for _, o := range opts {
@@ -106,20 +102,16 @@ func NewGate(reg *entitlement.Registry, extract PlanExtractor, opts ...Option) *
 	if g.extract == nil {
 		g.extract = unresolvedPlan
 	}
-	if g.refuse == nil && g.denier == nil {
+	if g.refuse == nil {
 		g.refuse = DefaultRefusalDenier
 	}
 	return g
 }
 
-// deny renders one refusal: through the RefusalDenier when one is installed (the default included),
-// else through the consumer's Denier, which is told what was refused but not why.
+// deny renders one refusal through the gate's RefusalDenier, which NewGate sets to DefaultRefusalDenier
+// when the consumer installs none.
 func (g *Gate) deny(w http.ResponseWriter, r *http.Request, refusal Refusal) {
-	if g.refuse != nil {
-		g.refuse(w, r, refusal)
-		return
-	}
-	g.denier(w, r, refusal.Namespace, refusal.Key)
+	g.refuse(w, r, refusal)
 }
 
 // planGated builds the refusal of a plan that lacks the feature key, carrying the feature's upgrade URL.
@@ -141,12 +133,8 @@ func WithFlagResolver(f FlagResolver) Option { return func(g *Gate) { g.flag = f
 // WithInviteResolver injects the invite-gate seam.
 func WithInviteResolver(i InviteResolver) Option { return func(g *Gate) { g.invite = i } }
 
-// WithDenier installs a renderer that is told what was refused but not why. It renders only when no
-// RefusalDenier is installed.
-func WithDenier(d Denier) Option { return func(g *Gate) { g.denier = d } }
-
-// WithRefusalDenier installs a renderer that is told what was refused and why; it takes precedence over
-// a Denier. A nil one leaves the choice as if it were not given.
+// WithRefusalDenier installs the renderer of every refusal, told what was refused and why, in place of
+// DefaultRefusalDenier. A nil one leaves DefaultRefusalDenier in place.
 func WithRefusalDenier(d RefusalDenier) Option { return func(g *Gate) { g.refuse = d } }
 
 // resolveFlag reports the flag decision for a feature's or a set's release flag: an empty flag is always
